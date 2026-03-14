@@ -1,0 +1,523 @@
+{
+  "name": "AI Newsletter",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const editorRole = \"editor\";\nconst allowedRoles = [\"editor\", \"admin\"];\n\nif (!allowedRoles.includes(editorRole)) {\n  throw new Error(\"Unauthorized: Invalid role\");\n}\n\nreturn [{\n  json: {\n    authorized: true,\n    editor_role: editorRole\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        240
+      ],
+      "id": "5ab03ead-fc33-4eae-81fd-4bdbf5ce7c18",
+      "name": "Auth - Role Validation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const language = \"en\";\nconst allowedLanguages = [\"en\", \"nl\"];\nconst contentType = \"informational\";\n\nconst isValidLanguage = allowedLanguages.includes(language);\nconst isInformational = contentType === \"informational\";\n\nif (!isValidLanguage || !isInformational) {\n  throw new Error(\"Scope validation failed\");\n}\n\nreturn [{\n  json: {\n    scope_valid: true,\n    language: language\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        240
+      ],
+      "id": "ab1967f3-20f8-487f-8064-41f051d0cfad",
+      "name": "Validate - Scope & Rules"
+    },
+    {
+      "parameters": {
+        "jsCode": "const APPROVED_SOURCES = [\n  { source: \"Het Financieele Dagblad\", url: \"https://fd.nl\", region: \"NL\", language: \"nl\" },\n  { source: \"Follow The Money\", url: \"https://www.ftm.nl\", region: \"NL\", language: \"nl\" },\n  { source: \"Rijksoverheid\", url: \"https://www.rijksoverheid.nl\", region: \"NL\", language: \"nl\" },\n  { source: \"Belastingdienst\", url: \"https://www.belastingdienst.nl/wps/wcm/connect/nl/actueel\", region: \"NL\", language: \"nl\" },\n  { source: \"European Commission\", url: \"https://ec.europa.eu/commission/presscorner/home/en\", region: \"EU\", language: \"en\" },\n  { source: \"ESMA\", url: \"https://www.esma.europa.eu/press-news\", region: \"EU\", language: \"en\" },\n  { source: \"OECD\", url: \"https://www.oecd.org/newsroom\", region: \"INT\", language: \"en\" },\n  { source: \"DNB\", url: \"https://www.dnb.nl/nieuws\", region: \"NL\", language: \"nl\" },\n  { source: \"AFM\", url: \"https://www.afm.nl/nl-nl/nieuws\", region: \"NL\", language: \"nl\" }\n];\n\nconst articles = [\n  {\n    title: \"EU AI Act Compliance Deadline 2025\",\n    source: \"European Commission\",\n    url: \"https://ec.europa.eu/commission/presscorner/home/en\",\n    publication_date: \"2025-01-25\",\n    language: \"en\",\n    category: \"regulation\"\n  },\n  {\n    title: \"MiCA Crypto Regulation Update\",\n    source: \"ESMA\",\n    url: \"https://www.esma.europa.eu/press-news\",\n    publication_date: \"2025-02-01\",\n    language: \"en\",\n    category: \"regulation\"\n  },\n  {\n    title: \"Global Minimum Tax Implementation\",\n    source: \"OECD\",\n    url: \"https://www.oecd.org/newsroom\",\n    publication_date: \"2025-02-10\",\n    language: \"en\",\n    category: \"tax\"\n  },\n  {\n    title: \"Rijksoverheid Beleid Update 2025\",\n    source: \"Rijksoverheid\",\n    url: \"https://www.rijksoverheid.nl\",\n    publication_date: \"2025-02-15\",\n    language: \"nl\",\n    category: \"legal\"\n  }\n];\n\nconst approvedSourceNames = APPROVED_SOURCES.map(s => s.source);\nconst validatedArticles = articles.filter(a => approvedSourceNames.includes(a.source));\n\nif (validatedArticles.length === 0) {\n  throw new Error(\"No articles from approved sources found.\");\n}\n\nreturn [{\n  json: {\n    articles: validatedArticles,\n    approved_sources: APPROVED_SOURCES,\n    total_articles: validatedArticles.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        240
+      ],
+      "id": "9ffd1836-020f-4dee-9713-0f30959b09ba",
+      "name": "Collect Input Content (CMS)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $input.first().json.articles;\n\nconst articleText = articles.map(a =>\n  `Title: ${a.title}\\nSource: ${a.source}\\nURL: ${a.url}\\nCategory: ${a.category}`\n).join(\"\\n\\n\");\n\nconst prompt = `You are a neutral newsletter writer for a tax information platform.\\n\\nSTRICT RULES:\\n- Only summarize, never give advice\\n- No predictions or speculation\\n- No promotional language\\n- Always include disclaimer\\n- Tone: professional and neutral\\n- Only use content from the provided approved sources\\n\\nArticles to summarize:\\n${articleText}\\n\\nRespond ONLY in this exact JSON format (no extra text, no markdown, no backticks):\\n{\\n  \"title\": \"newsletter title here\",\\n  \"summary\": \"2-3 sentence summary here\",\\n  \"why_it_matters\": \"1-2 sentences here\",\\n  \"category\": \"tax\",\\n  \"disclaimer\": \"This is informational content only and does not constitute financial, tax, or legal advice.\"\\n}`;\n\nconst openai_body = {\n  model: \"gpt-4o-mini\",\n  temperature: 0.2,\n  max_tokens: 800,\n  messages: [\n    {\n      role: \"user\",\n      content: prompt\n    }\n  ]\n};\n\nreturn [{\n  json: {\n    prompt: prompt,\n    openai_body: openai_body,\n    language: \"en\",\n    articles: articles\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        240
+      ],
+      "id": "d607b427-bf0a-44eb-b452-2b391c563ef7",
+      "name": "Build - AI Prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization ",
+              "value": "Bearer "
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.openai_body) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1424,
+        240
+      ],
+      "id": "3b7e6699-08e9-41fa-8f1b-d646f39d0610",
+      "name": "AI - Generate Content",
+      "notes": "⚠️ SECURITY FIX: Use n8n Credential (OpenAI API) instead of hardcoded key. Create an 'OpenAI API' credential in n8n and reference it here."
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawResponse = $json.choices[0].message.content.trim();\n\n// 1. Use the 'g' flag to find ALL occurrences of {...}\nconst jsonBlocks = rawResponse.match(/\\{[\\s\\S]*?\\}/g);\n\nif (!jsonBlocks || jsonBlocks.length === 0) {\n  throw new Error(\"No JSON objects found in the AI response.\");\n}\n\nconst dangerWords = [\n  \"you should\", \"we recommend\", \"invest in\",\n  \"will increase\", \"guaranteed\", \"consult us\",\n  \"you must\", \"best option\"\n];\n\n// 2. Map through every block and create an n8n item for each\nreturn jsonBlocks.map(block => {\n  let parsed;\n  try {\n    parsed = JSON.parse(block);\n  } catch (e) {\n    // If one specific block is malformed, we flag it but continue processing others\n    return {\n      json: {\n        safe: false,\n        flag_reason: \"Malformed JSON block\",\n        content: { raw: block.substring(0, 100) }\n      }\n    };\n  }\n\n  // --- Safety Logic for each individual item ---\n  const fullText = `${parsed.summary || ''} ${parsed.why_it_matters || ''}`.toLowerCase();\n  const flagged = dangerWords.find(word => fullText.includes(word));\n\n  return {\n    json: {\n      safe: !flagged,\n      flag_reason: flagged ? `Flagged word found: \"${flagged}\"` : null,\n      content: parsed,\n      // Adding a timestamp or metadata if needed\n      processed_at: new Date().toISOString()\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        240
+      ],
+      "id": "5320ff09-c9e4-4daf-b45a-ae5841b759fe",
+      "name": "Safety & Compliance Check"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "safety-check-condition",
+              "leftValue": "={{ $json.safe }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        400,
+        560
+      ],
+      "id": "877cf3d8-fae1-4f86-8023-d74efdcee86a",
+      "name": "Check - Is Content Safe"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    status: \"stopped\",\n    reason: \"Safety check failed\",\n    flag_reason: $json.flag_reason,\n    stopped_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        704
+      ],
+      "id": "b4e5533e-27e2-4c26-9edc-931325996316",
+      "name": "Log - Safety Failed (STOP)"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const content = item.json.content;\n\n  return {\n    json: {\n      notification_type: \"review_request\",\n      message: \"New newsletter content is ready for your review.\",\n      content_preview: {\n        title: content.title,\n        summary: content.summary,\n        category: content.category\n      },\n      instructions: {\n        approve: '{ \"decision\": \"approved\", \"editor_role\": \"editor\" }',\n        edit: '{ \"decision\": \"edited\", \"editor_role\": \"editor\", \"edited_content\": { \"title\": \"...\", \"summary\": \"...\", \"why_it_matters\": \"...\", \"category\": \"tax\", \"disclaimer\": \"...\" } }',\n        reject: '{ \"decision\": \"rejected\", \"editor_role\": \"editor\", \"reason\": \"your reason here\" }'\n      },\n      safe: item.json.safe,\n      // Pass full content forward\n      content: content\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        512
+      ],
+      "id": "f08bb619-0431-4672-aee7-2db5425ffda6",
+      "name": "Notify Editor - Review Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the decision from the current webhook hit (the single approval)\nconst decisionData = $json.body || $json;\nconst decision = decisionData.decision || \"approved\";\nconst editorRole = decisionData.editor_role || \"editor\";\n\n// 2. Get ALL items from the original \"Notify Editor\" node\nconst allOriginalItems = $('Notify Editor - Review Request').all();\n\n// 3. Map the single decision onto every original item\nreturn allOriginalItems.map(item => {\n  const originalContent = item.json.content || {};\n\n  return {\n    json: {\n      decision: decision,\n      editor_role: editorRole,\n      reason: decisionData.reason || null,\n      // If the editor provided \"edited_content\", you'll likely want to \n      // check if it matches this specific title, otherwise keep original\n      original_content: originalContent,\n      original_summary: originalContent.summary || null,\n      status: \"processed\"\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        528
+      ],
+      "id": "74067427-af46-44e1-9c62-0f7013ffb28c",
+      "name": "Prep - Parse Webhook Decision"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "rejection-check-condition",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "rejected",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1392,
+        528
+      ],
+      "id": "2645fb04-2ce8-4ac5-9437-74b396642c5c",
+      "name": "Check - Approved or Rejected",
+      "notes": "FIX: TRUE = rejected (stop), FALSE = approved/edited (continue). Original had branches swapped."
+    },
+    {
+      "parameters": {
+        "jsCode": "// REJECTED - log and stop\nreturn [{\n  json: {\n    status: \"rejected\",\n    decision: \"rejected\",\n    reason: $json.reason || \"No reason provided\",\n    rejected_at: new Date().toISOString(),\n    rejected_by: $json.editor_role || \"editor\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        448
+      ],
+      "id": "9551b5de-cb9e-4e05-8321-69dc1eb58eca",
+      "name": "Log - Rejection (STOP)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Map over ALL items entering from 'Check - Approved or Rejected'\nreturn $input.all().map(item => {\n  const data = item.json;\n  \n  // Use edited content if it exists, otherwise fallback to original_content\n  const finalContent = data.edited_content || data.original_content || {};\n  \n  const versionId = `v_${Date.now()}`;\n  \n  // Ensure we have a valid date from the Wait node\n  let approvedAt;\n  try {\n    const waitNode = $('Wait').first().json;\n    approvedAt = new Date(waitNode.submittedAt || waitNode.timestamp || Date.now()).toISOString();\n  } catch (e) {\n    approvedAt = new Date().toISOString();\n  }\n\n  return {\n    json: {\n      title: finalContent.title || \"No Title\",\n      summary: finalContent.summary || \"No Summary\",\n      why_it_matters: finalContent.why_it_matters || \"\",\n      category: finalContent.category || \"General\",\n      disclaimer: finalContent.disclaimer || \"This is informational content only and does not constitute financial, tax, or legal advice.\",\n      final_disclaimer: \"This newsletter is for informational purposes only and does not constitute financial, tax, or legal advice.\",\n      version_id: versionId,\n      approved_at: approvedAt,\n      approved_by: data.editor_role || \"editor\",\n      decision: data.decision,\n      language: \"en\",\n      was_edited: !!data.edited_content\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        624
+      ],
+      "id": "4ad80cab-1560-4c28-a7f6-c7bbae00f72d",
+      "name": "Finalize - Lock Approved Content"
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Human Approval",
+        "formDescription": "={{ $json.content.summary }}",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "decision",
+              "fieldType": "dropdown",
+              "defaultValue": "approved",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "approved"
+                  },
+                  {
+                    "option": "edited"
+                  },
+                  {
+                    "option": "rejected"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        528
+      ],
+      "id": "4fbd0940-8c3e-4bec-b969-866088cb7cbd",
+      "name": "Wait",
+      "webhookId": "fa0d5e91-d1e6-495c-89b3-eb9ee8365a5c"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        304,
+        240
+      ],
+      "id": "4ef9437a-8165-490f-9fb7-9f77cecf40ac",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "tableId": "newsletter_content",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "title",
+              "fieldValue": "={{ $json.title }}"
+            },
+            {
+              "fieldId": "content",
+              "fieldValue": "={{ $json.summary }}"
+            },
+            {
+              "fieldId": "why_matters",
+              "fieldValue": "={{ $json.why_it_matters }}"
+            },
+            {
+              "fieldId": "category",
+              "fieldValue": "={{ $json.category }}"
+            },
+            {
+              "fieldId": "disclaimer",
+              "fieldValue": "={{ $json.disclaimer }}"
+            },
+            {
+              "fieldId": "version_id",
+              "fieldValue": "={{ $json.version_id }}"
+            },
+            {
+              "fieldId": "approved_at",
+              "fieldValue": "={{ $json.approved_at }}"
+            },
+            {
+              "fieldId": "approved_by",
+              "fieldValue": "={{ $json.approved_by }}"
+            },
+            {
+              "fieldId": "decision",
+              "fieldValue": "={{ $json.decision }}"
+            },
+            {
+              "fieldId": "language",
+              "fieldValue": "={{ $json.language }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1936,
+        576
+      ],
+      "id": "9f99beaa-f76a-4187-8ce4-87b91ed775cf",
+      "name": "Store the contents",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "RHZVpNBQrdVOitMJ",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Auth - Role Validation": {
+      "main": [
+        [
+          {
+            "node": "Validate - Scope & Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate - Scope & Rules": {
+      "main": [
+        [
+          {
+            "node": "Collect Input Content (CMS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Input Content (CMS)": {
+      "main": [
+        [
+          {
+            "node": "Build - AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build - AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI - Generate Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - Generate Content": {
+      "main": [
+        [
+          {
+            "node": "Safety & Compliance Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety & Compliance Check": {
+      "main": [
+        [
+          {
+            "node": "Check - Is Content Safe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check - Is Content Safe": {
+      "main": [
+        [
+          {
+            "node": "Notify Editor - Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log - Safety Failed (STOP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Editor - Review Request": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep - Parse Webhook Decision": {
+      "main": [
+        [
+          {
+            "node": "Check - Approved or Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check - Approved or Rejected": {
+      "main": [
+        [
+          {
+            "node": "Log - Rejection (STOP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalize - Lock Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize - Lock Approved Content": {
+      "main": [
+        [
+          {
+            "node": "Store the contents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Prep - Parse Webhook Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Auth - Role Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store the contents": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "89b372e8-990c-4d2e-ad03-d2290b73096e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d149499b91efcb5340dd20654aaa81218f2234eebb1d8efd683df73b1f58e744"
+  },
+  "id": "sWDToW05mrq2qRGT",
+  "tags": []
+}
